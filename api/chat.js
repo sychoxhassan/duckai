@@ -40,11 +40,21 @@ export default async function handler(req, res) {
     const data = await runChat(params);
 
     if (!data?.status) {
-      return res.status(502).json({
+      const errText = data?.error || "Upstream Duck.ai request failed";
+      // 418 ERR_BN_LIMIT is Duck.ai rate-limiting / banning this server's
+      // shared IP — retrying it is useless, so say so plainly instead of
+      // a generic 502. The caller should wait a few minutes and retry;
+      // if it happens on every request, that egress IP is banned and
+      // only a clean IP (proxy / different host) fixes it.
+      const isBnLimit = errText.includes("ERR_BN_LIMIT");
+      return res.status(isBnLimit ? 429 : 502).json({
         status: false,
         model: params.model || DEFAULT_MODEL,
         prompt: params.prompt,
-        error: data?.error || "Upstream Duck.ai request failed",
+        error: errText,
+        ...(isBnLimit
+          ? { hint: "Duck.ai returned 418 ERR_BN_LIMIT: this server IP is rate-limited by Duck.ai. Wait a few minutes and retry once — do not spam retries, they make it worse." }
+          : {}),
       });
     }
 

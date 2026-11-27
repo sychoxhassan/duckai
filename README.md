@@ -81,4 +81,5 @@ node --check lib/duckai.js
 
 ## Notes
 - This is an unofficial wrapper around Duck.ai's web chat. It can break if Duck.ai changes its frontend, and Vercel's Hobby plan limits serverless functions to ~10s even though `vercel.json` requests 60s — long / retried chats may time out on Hobby.
-- Original code: `server.js` (local Node server) + `duck.js` (DuckAI client) — adapted to Vercel serverless functions under `api/`, with the client unchanged in `lib/duckai.js`.
+- `lib/duckai.js` is the original DuckAI client, unchanged. Speed comes from the wrapper only: one shared DuckAI instance per warm serverless instance (the class already caches its session for 20 minutes, so warm requests skip the homepage + token fetches), and retries default to 2 instead of 5.
+- `418 ERR_BN_LIMIT` means Duck.ai has rate-limited / banned the server's shared egress IP. It is a hard per-IP limit — retrying the same request 5 times only makes it worse, which is why this API retries at most twice and returns HTTP 429 with a hint for it. If it happens on every request from Vercel, that egress IP is banned and the only fix is a clean egress IP (a proxy) or a different host. Do not hammer the endpoint to "test" it.
